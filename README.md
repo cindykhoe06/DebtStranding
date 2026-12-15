@@ -5,7 +5,6 @@
 Game *survival-horror* orang pertama (3D First-Person) bertema literasi finansial yang dikembangkan sebagai proyek **UTS Game Development (`IF581-ELEN` / `IF581-LAB_E-EN`)** menggunakan **Unity 6 (`6000.5.10f1`)**. Pemain terjebak di dalam sebuah museum pada malam hari dan harus mengumpulkan koin untuk melunasi tagihan hutang berbunga majemuk sebelum ditagih secara paksa oleh petugas museum (*The Usher / Candleman*).
 
 - **Engine**: Unity 6 (`6000.5.10f1`)
-- **Link Proyek UTS (Google Drive)**: [Google Drive — Debt Stranding UTS](https://drive.google.com/drive/folders/1VyoEi6jNjLWzJKASKwXgr8nmFngJY-CO?usp=sharing)
 
 ---
 
