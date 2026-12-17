@@ -306832,6 +306832,7 @@ MonoBehaviour:
   playerSpawnPoint: {fileID: 202481617}
   captureFlashImage: {fileID: 1201879034}
   captureFlashDuration: 0.6
+  bloodyVisionMaxAlpha: 0.35
   sfxAudioSource: {fileID: 557089474}
   captureSound: {fileID: 8300000, guid: 71e9c2d3ab8bb438fb02c6d758b006c0, type: 3}
   paidSound: {fileID: 8300000, guid: f2a0fa625c2af4bb5a8fb50e75909b86, type: 3}
@@ -306867,7 +306868,7 @@ MonoBehaviour:
   settledPayments: 0
   currentWave: 0
   hasKey: 0
-  waveDuration: 180
+  waveDuration: 20
   endScreenUI: {fileID: 557089476}
   pauseMenu: {fileID: 1390174576}
 --- !u!4 &557089473
