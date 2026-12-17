@@ -28,10 +28,29 @@ public class NotePopup : MonoBehaviour
         }
     }
 
+    GameObject GetAnimateTarget()
+    {
+        if (panelRoot == null) return null;
+        Transform paper = panelRoot.transform.Find("Paper");
+        return paper != null ? paper.gameObject : panelRoot;
+    }
+
     public void Show(string text)
     {
         if (bodyText != null) bodyText.text = text;
-        if (panelRoot != null) panelRoot.SetActive(true);
+        if (panelRoot != null)
+        {
+            panelRoot.SetActive(true);
+            GameObject target = GetAnimateTarget();
+            iTween.Stop(target);
+            target.transform.localScale = Vector3.one;
+            iTween.ScaleFrom(target, iTween.Hash(
+                "scale", new Vector3(0.85f, 0.85f, 0.85f),
+                "time", 0.25f,
+                "easetype", iTween.EaseType.easeOutBack,
+                "ignoretimescale", true
+            ));
+        }
         isOpen = true;
         Time.timeScale = 0f;
         GameManager.Instance?.SetInputLocked(true);
@@ -39,7 +58,13 @@ public class NotePopup : MonoBehaviour
 
     public void Close()
     {
-        if (panelRoot != null) panelRoot.SetActive(false);
+        if (panelRoot != null)
+        {
+            GameObject target = GetAnimateTarget();
+            iTween.Stop(target);
+            target.transform.localScale = Vector3.one;
+            panelRoot.SetActive(false);
+        }
         isOpen = false;
         Time.timeScale = 1f;
         GameManager.Instance?.SetInputLocked(false);

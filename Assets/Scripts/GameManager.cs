@@ -153,6 +153,7 @@ public class GameManager : MonoBehaviour
         }
 
         UpdateUI();
+        if (debtText != null) PunchUI(debtText.gameObject, 0.35f);
         if (blackoutManager != null) blackoutManager.TriggerBlackout();
     }
 
@@ -160,6 +161,7 @@ public class GameManager : MonoBehaviour
     {
         coins += amount;
         UpdateUI();
+        if (coinsText != null) PunchUI(coinsText.gameObject, 0.25f);
     }
 
     public void ResolvePaidCapture()
@@ -175,6 +177,7 @@ public class GameManager : MonoBehaviour
 
         if (settledPayments >= 3) OpenEscapeWay();
         UpdateUI();
+        if (paymentsText != null) PunchUI(paymentsText.gameObject, 0.3f);
     }
 
     public void PlayCaptureSound()
@@ -197,6 +200,7 @@ public class GameManager : MonoBehaviour
         
         RespawnPlayerAtLobby(playerController);
         UpdateUI();
+        if (livesText != null) PunchUI(livesText.gameObject, 0.35f);
 
         if (!DebugManager.Invincible && lives <= 0)
         {
@@ -244,6 +248,7 @@ public class GameManager : MonoBehaviour
 
         notificationText.text = "All debts paid! Exit is open.";
         notificationText.gameObject.SetActive(true);
+        PopInUI(notificationText.gameObject);
 
         yield return new WaitForSecondsRealtime(notificationDuration);
 
@@ -252,6 +257,7 @@ public class GameManager : MonoBehaviour
 
         notificationText.text = "Exit is in the Starting Room!";
         notificationText.gameObject.SetActive(true);
+        PopInUI(notificationText.gameObject);
     }
 
     public void OnReachExit()
@@ -276,8 +282,34 @@ public class GameManager : MonoBehaviour
     {
         notificationText.text = message;
         notificationText.gameObject.SetActive(true);
+        PopInUI(notificationText.gameObject);
         yield return new WaitForSecondsRealtime(notificationDuration);
         notificationText.gameObject.SetActive(false);
+    }
+
+    void PunchUI(GameObject target, float strength = 0.25f)
+    {
+        if (target == null || !target.activeInHierarchy) return;
+        iTween.Stop(target);
+        target.transform.localScale = Vector3.one;
+        iTween.PunchScale(target, iTween.Hash(
+            "amount", new Vector3(strength, strength, 0f),
+            "time", 0.35f,
+            "ignoretimescale", true
+        ));
+    }
+
+    void PopInUI(GameObject target)
+    {
+        if (target == null || !target.activeInHierarchy) return;
+        iTween.Stop(target);
+        target.transform.localScale = Vector3.one;
+        iTween.ScaleFrom(target, iTween.Hash(
+            "scale", new Vector3(0.75f, 0.75f, 0.75f),
+            "time", 0.3f,
+            "easetype", iTween.EaseType.easeOutBack,
+            "ignoretimescale", true
+        ));
     }
 
     public void SetInputLocked(bool locked, bool showCursor = true)
@@ -353,6 +385,7 @@ public class GameManager : MonoBehaviour
     {
         isGameOver = true;
         Debug.Log("GAME OVER - " + reason);
+        (candleman != null ? candleman : FindFirstObjectByType<EnemyAI>())?.StopAllAudio();
         SetInputLocked(true);
         Time.timeScale = 0f;
         if (endScreenUI != null) endScreenUI.ShowLose(reason, coins, settledPayments, lives);
@@ -362,6 +395,7 @@ public class GameManager : MonoBehaviour
     {
         hasWon = true;
         Debug.Log("VICTORY - 3/3 payments settled, exit reached!");
+        (candleman != null ? candleman : FindFirstObjectByType<EnemyAI>())?.StopAllAudio();
         SetInputLocked(true);
         Time.timeScale = 0f;
         if (endScreenUI != null) endScreenUI.ShowWin(coins, currentWave, settledPayments, lives);

@@ -25,11 +25,30 @@ public class PauseMenu : MonoBehaviour
         }
     }
 
+    GameObject GetAnimateTarget()
+    {
+        if (pausePanel == null) return null;
+        Transform paper = pausePanel.transform.Find("Paper");
+        return paper != null ? paper.gameObject : pausePanel;
+    }
+
     public void Pause()
     {
         isPaused = true;
         Time.timeScale = 0f;
-        if (pausePanel != null) pausePanel.SetActive(true);
+        if (pausePanel != null)
+        {
+            pausePanel.SetActive(true);
+            GameObject target = GetAnimateTarget();
+            iTween.Stop(target);
+            target.transform.localScale = Vector3.one;
+            iTween.ScaleFrom(target, iTween.Hash(
+                "scale", new Vector3(0.85f, 0.85f, 0.85f),
+                "time", 0.25f,
+                "easetype", iTween.EaseType.easeOutBack,
+                "ignoretimescale", true
+            ));
+        }
         GameManager.Instance?.SetInputLocked(true);
     }
 
@@ -37,7 +56,13 @@ public class PauseMenu : MonoBehaviour
     {
         isPaused = false;
         Time.timeScale = 1f;
-        if (pausePanel != null) pausePanel.SetActive(false);
+        if (pausePanel != null)
+        {
+            GameObject target = GetAnimateTarget();
+            iTween.Stop(target);
+            target.transform.localScale = Vector3.one;
+            pausePanel.SetActive(false);
+        }
         GameManager.Instance?.SetInputLocked(false);
     }
 

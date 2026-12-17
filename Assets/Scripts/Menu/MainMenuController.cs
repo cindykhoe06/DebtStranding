@@ -51,6 +51,51 @@ public class MainMenuController : MonoBehaviour
         if (mainPanel) mainPanel.SetActive(target == mainPanel);
         if (rulesPanel) rulesPanel.SetActive(target == rulesPanel);
         if (settingsPanel) settingsPanel.SetActive(target == settingsPanel);
+
+        AnimatePanelIn(target);
+    }
+
+    System.Collections.Generic.Dictionary<Transform, Vector3> cachedScales = new System.Collections.Generic.Dictionary<Transform, Vector3>();
+
+    void AnimateElementPopIn(Transform t, float delay = 0f, float duration = 0.35f)
+    {
+        if (t == null) return;
+        if (!cachedScales.ContainsKey(t)) cachedScales[t] = t.localScale;
+        Vector3 baseScale = cachedScales[t];
+
+        iTween.Stop(t.gameObject);
+        t.localScale = baseScale;
+        iTween.ScaleFrom(t.gameObject, iTween.Hash(
+            "scale", baseScale * 0.85f,
+            "time", duration,
+            "delay", delay,
+            "easetype", iTween.EaseType.easeOutBack,
+            "ignoretimescale", true
+        ));
+    }
+
+    void AnimatePanelIn(GameObject panel)
+    {
+        if (panel == null) return;
+
+        if (panel == mainPanel)
+        {
+            Transform title = panel.transform.Find("LeftColumn/Title");
+            Transform receipt = panel.transform.Find("LeftColumn/ReceiptPaper");
+            if (title != null) AnimateElementPopIn(title, 0f, 0.35f);
+            if (receipt != null) AnimateElementPopIn(receipt, 0.08f, 0.4f);
+            if (title == null && receipt == null) AnimateElementPopIn(panel.transform, 0f, 0.35f);
+        }
+        else if (panel == rulesPanel)
+        {
+            Transform paper = panel.transform.Find("RulesPaper");
+            AnimateElementPopIn(paper != null ? paper : panel.transform, 0f, 0.3f);
+        }
+        else if (panel == settingsPanel)
+        {
+            Transform paper = panel.transform.Find("SettingsPaper");
+            AnimateElementPopIn(paper != null ? paper : panel.transform, 0f, 0.3f);
+        }
     }
 
     void PlayClick()
