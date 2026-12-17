@@ -70,13 +70,32 @@ public class InstructionsPopup : MonoBehaviour
         }
     }
 
+    GameObject GetAnimateTarget()
+    {
+        if (panelRoot == null) return null;
+        Transform paper = panelRoot.transform.Find("Paper");
+        return paper != null ? paper.gameObject : panelRoot;
+    }
+
     // Dibutuhkan oleh PauseMenu.cs
     public void Show(bool auto)
     {
         if (auto && openedBefore) return;
         openedBefore = true;
 
-        if (panelRoot != null) panelRoot.SetActive(true);
+        if (panelRoot != null)
+        {
+            panelRoot.SetActive(true);
+            GameObject target = GetAnimateTarget();
+            iTween.Stop(target);
+            target.transform.localScale = Vector3.one;
+            iTween.ScaleFrom(target, iTween.Hash(
+                "scale", new Vector3(0.85f, 0.85f, 0.85f),
+                "time", 0.3f,
+                "easetype", iTween.EaseType.easeOutBack,
+                "ignoretimescale", true
+            ));
+        }
 
         Time.timeScale = 0f;
         if (GameManager.Instance != null)
@@ -87,7 +106,13 @@ public class InstructionsPopup : MonoBehaviour
 
     public void Close()
     {
-        if (panelRoot != null) panelRoot.SetActive(false);
+        if (panelRoot != null)
+        {
+            GameObject target = GetAnimateTarget();
+            iTween.Stop(target);
+            target.transform.localScale = Vector3.one;
+            panelRoot.SetActive(false);
+        }
 
         Time.timeScale = 1f;
         if (GameManager.Instance != null)

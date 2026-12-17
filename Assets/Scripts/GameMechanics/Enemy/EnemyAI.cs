@@ -39,7 +39,12 @@ public class EnemyAI : MonoBehaviour
     // Office Room's Gramophone (Gramophone.cs, unchanged) exposes IsPlaying - while debt == 0,
     // a playing gramophone pulls Candleman off its patrol route to go check the sound out.
     public float investigateWaitDuration = 8f;
+    public float investigateStopDistance = 1.6f;
     Gramophone[] gramophones;
+    Gramophone activeGramophone;
+    readonly System.Collections.Generic.HashSet<Gramophone> investigatedGramophones = new System.Collections.Generic.HashSet<Gramophone>();
+    Vector3 investigateTargetPos;
+    bool hasArrivedAtInvestigate;
     float investigateTimer;
 
     [Header("Crouch Through Low Doorways")]
@@ -139,6 +144,10 @@ public class EnemyAI : MonoBehaviour
         if (GameManager.Instance != null && (GameManager.Instance.IsGameOver || GameManager.Instance.HasWon || GameManager.Instance.IsInputLocked))
         {
             agent.isStopped = true;
+            if (GameManager.Instance.IsGameOver || GameManager.Instance.HasWon)
+                StopAllAudio();
+            else if (footstepSource != null && footstepSource.isPlaying)
+                footstepSource.Stop();
             return;
         }
         agent.isStopped = false;
@@ -228,7 +237,7 @@ public class EnemyAI : MonoBehaviour
         var playing = FindPlayingGramophone();
         if (playing != null)
         {
-            EnterInvestigate(playing.transform.position);
+            EnterInvestigate(playing);
             return;
         }
 
@@ -254,6 +263,17 @@ public class EnemyAI : MonoBehaviour
         if (player == null) { EnterPatrol(); return; }
 
         agent.SetDestination(player.position);
+
+        // Ensure Run animation stays active during chase (prevents getting stuck in Walk
+        // after cooldown or after nunduk's automatic exit-time transition into walk).
+        if (animator != null && !isCrouching && !animator.IsInTransition(0))
+        {
+            var stateInfo = animator.GetCurrentAnimatorStateInfo(0);
+            if (!stateInfo.IsName("run"))
+            {
+                PlayAnimTrigger(runTrigger);
+            }
+        }
 
         float dist = HorizontalDistance(transform.position, player.position);
         if (dist <= catchDistance)
@@ -288,22 +308,58 @@ public class EnemyAI : MonoBehaviour
     {
         agent.isStopped = true;
         cooldownTimer -= Time.deltaTime;
-        if (cooldownTimer <= 0f) EnterPatrol();
+        if (cooldownTimer <= 0f)
+        {
+            if (IsDangerous) EnterChase();
+            else EnterPatrol();
+        }
     }
 
     void UpdateInvestigate()
     {
-        if (IsDangerous) { EnterChase(); return; }
+        if (IsDangerous)
+        {
+            hasArrivedAtInvestigate = false;
+            agent.isStopped = false;
+            EnterChase();
+            return;
+        }
 
         agent.speed = patrolSpeed;
 
-        if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance)
+        if (!hasArrivedAtInvestigate)
         {
-            investigateTimer += Time.deltaTime;
-            if (investigateTimer >= investigateWaitDuration)
+            float distToTarget = HorizontalDistance(transform.position, investigateTargetPos);
+            bool reachedPath = !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.35f;
+            bool closeEnough = distToTarget <= investigateStopDistance;
+
+            if (closeEnough || reachedPath)
             {
-                EnterPatrol();
+                hasArrivedAtInvestigate = true;
+                agent.ResetPath();
+                agent.isStopped = true;
+                PlayAnimTrigger("Idle");
             }
+            return;
+        }
+
+        // Stay stopped in Idle facing the gramophone while listening
+        agent.isStopped = true;
+        Vector3 toGramophone = investigateTargetPos - transform.position;
+        toGramophone.y = 0f;
+        if (toGramophone.sqrMagnitude > 0.01f)
+        {
+            Quaternion lookRot = Quaternion.LookRotation(toGramophone.normalized, Vector3.up);
+            transform.rotation = Quaternion.Slerp(transform.rotation, lookRot, Time.deltaTime * rotationSlerpSpeed);
+        }
+
+        investigateTimer += Time.deltaTime;
+        if (investigateTimer >= investigateWaitDuration)
+        {
+            if (activeGramophone != null) investigatedGramophones.Add(activeGramophone);
+            hasArrivedAtInvestigate = false;
+            agent.isStopped = false;
+            EnterPatrol();
         }
     }
 
@@ -312,13 +368,20 @@ public class EnemyAI : MonoBehaviour
         if (gramophones == null) return null;
         foreach (var g in gramophones)
         {
-            if (g != null && g.IsPlaying) return g;
+            if (g == null) continue;
+            if (!g.IsPlaying)
+            {
+                investigatedGramophones.Remove(g);
+                continue;
+            }
+            if (!investigatedGramophones.Contains(g)) return g;
         }
         return null;
     }
 
     void EnterPatrol()
     {
+        agent.isStopped = false;
         bool wasPatrol = state == State.Patrol;
         state = State.Patrol;
         waitTimer = 0f;
@@ -335,6 +398,7 @@ public class EnemyAI : MonoBehaviour
 
     void EnterChase()
     {
+        agent.isStopped = false;
         if (state != State.Chase)
         {
             if (stingerSource != null && chaseStinger != null)
@@ -350,20 +414,30 @@ public class EnemyAI : MonoBehaviour
 
     void EnterSearch()
     {
+        agent.isStopped = false;
         state = State.Search;
         searchTimer = 0f;
         agent.SetDestination(lastKnownPlayerPos);
     }
 
-    void EnterInvestigate(Vector3 soundPos)
+    void EnterInvestigate(Gramophone gramophone)
     {
         state = State.Investigate;
+        activeGramophone = gramophone;
+        investigateTargetPos = gramophone.transform.position;
         investigateTimer = 0f;
-        agent.SetDestination(soundPos);
+        hasArrivedAtInvestigate = false;
+        agent.isStopped = false;
+        agent.SetDestination(investigateTargetPos);
         PlayAnimTrigger(walkTrigger);
     }
 
-    string CurrentMovementTrigger() => state == State.Chase ? runTrigger : walkTrigger;
+    string CurrentMovementTrigger()
+    {
+        if (state == State.Chase) return runTrigger;
+        if (state == State.Cooldown || (state == State.Investigate && hasArrivedAtInvestigate)) return "Idle";
+        return walkTrigger;
+    }
 
     void CatchPlayer()
     {
@@ -447,7 +521,11 @@ public class EnemyAI : MonoBehaviour
 
         gm?.ResolveFailedCapture(playerCC);
 
-        if (gm != null && !gm.IsGameOver) gm.SetInputLocked(false);
+        if (gm != null && !gm.IsGameOver)
+        {
+            gm.SetInputLocked(false);
+            if (state == State.Cooldown) PlayAnimTrigger("Idle");
+        }
     }
 
     void FacePlayerInstant()
@@ -461,7 +539,13 @@ public class EnemyAI : MonoBehaviour
 
     void PlayAnimTrigger(string trigger)
     {
-        if (animator != null && !string.IsNullOrEmpty(trigger)) animator.SetTrigger(trigger);
+        if (animator == null || string.IsNullOrEmpty(trigger)) return;
+        animator.ResetTrigger("Idle");
+        if (!string.IsNullOrEmpty(walkTrigger)) animator.ResetTrigger(walkTrigger);
+        if (!string.IsNullOrEmpty(runTrigger)) animator.ResetTrigger(runTrigger);
+        if (!string.IsNullOrEmpty(crouchTrigger)) animator.ResetTrigger(crouchTrigger);
+        if (!string.IsNullOrEmpty(catchTrigger)) animator.ResetTrigger(catchTrigger);
+        animator.SetTrigger(trigger);
     }
 
     void OnTriggerEnter(Collider other) => TryCatchFromTrigger(other);
@@ -524,6 +608,12 @@ public class EnemyAI : MonoBehaviour
             if (!moving && footstepSource.isPlaying) footstepSource.Stop();
             footstepSource.pitch = (state == State.Chase || state == State.Search) ? 1.3f : 1f;
         }
+    }
+
+    public void StopAllAudio()
+    {
+        if (stingerSource != null && stingerSource.isPlaying) stingerSource.Stop();
+        if (footstepSource != null && footstepSource.isPlaying) footstepSource.Stop();
     }
 
     // Fungsi yang dipanggil oleh CrouchZone di pintu

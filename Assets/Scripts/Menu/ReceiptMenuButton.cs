@@ -23,12 +23,21 @@ public class ReceiptMenuButton : MonoBehaviour,
     public AudioClip hoverClip;
 
     bool hovered;
+    Vector3 baseScale;
 
     void Awake()
     {
+        baseScale = transform.localScale;
         if (highlightBar) highlightBar.fillAmount = 0f;
         if (arrow) arrow.SetActive(false);
         if (label) label.color = normalTextColor;
+    }
+
+    void OnDisable()
+    {
+        iTween.Stop(gameObject);
+        transform.localScale = baseScale;
+        hovered = false;
     }
 
     void Update()
@@ -45,6 +54,13 @@ public class ReceiptMenuButton : MonoBehaviour,
         hovered = on;
         if (arrow) arrow.SetActive(on);
         if (label) label.color = on ? hoverTextColor : normalTextColor;
+        iTween.Stop(gameObject);
+        iTween.ScaleTo(gameObject, iTween.Hash(
+            "scale", on ? baseScale * 1.05f : baseScale,
+            "time", 0.15f,
+            "easetype", iTween.EaseType.easeOutQuad,
+            "ignoretimescale", true
+        ));
         if (on && sfxSource && hoverClip)
         {
             sfxSource.pitch = Random.Range(0.85f, 1.05f); // sedikit "rusak"
