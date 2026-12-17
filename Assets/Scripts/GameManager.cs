@@ -10,6 +10,7 @@ public class GameManager : MonoBehaviour
     public Transform playerSpawnPoint;       // Lobby spawn - where player is sent back to when caught
     public Image captureFlashImage;          // Full-screen red overlay on GameHUD (alpha animates in/out)
     public float captureFlashDuration = 0.6f;
+    [Range(0f, 1f)] public float bloodyVisionMaxAlpha = 0.35f;
     public AudioSource sfxAudioSource;       // Shared one-shot SFX player on GameManager
     public AudioClip captureSound;
     public AudioClip paidSound;
@@ -195,8 +196,13 @@ public class GameManager : MonoBehaviour
         ShowNotification("FAILED PAYMENT - Settled Payment Streak Lost");
         Debug.Log($"Cannot pay! Lost 1 life, settled payments reset. Lives left: {lives}");
 
-        if (captureFlashImage != null) StartCoroutine(FlashCapture());
-        // (Baris sfxAudioSource captureSound sudah dipindahkan ke saat pertama kali tertangkap)
+        // Clear red overlay cleanly upon respawning at lobby
+        if (captureFlashImage != null)
+        {
+            StopCoroutine(nameof(BloodyVisionRoutine));
+            Color c = captureFlashImage.color;
+            captureFlashImage.color = new Color(c.r, c.g, c.b, 0f);
+        }
         
         RespawnPlayerAtLobby(playerController);
         UpdateUI();
@@ -436,29 +442,31 @@ public class GameManager : MonoBehaviour
     System.Collections.IEnumerator BloodyVisionRoutine(float duration)
     {
         Color baseColor = captureFlashImage.color;
+        float peakAlpha = Mathf.Clamp01(bloodyVisionMaxAlpha);
         float elapsed = 0f;
 
-        // 1. Muncul cepat (0.2 detik) saat pertama kali kena bacok
+        // 1. Subtle crimson tint appears quickly (0.2s) while keeping the Usher clearly visible
         while (elapsed < 0.2f)
         {
             elapsed += Time.unscaledDeltaTime;
-            float alpha = Mathf.Lerp(0f, 0.85f, elapsed / 0.2f);
+            float alpha = Mathf.Lerp(0f, peakAlpha, elapsed / 0.2f);
             captureFlashImage.color = new Color(baseColor.r, baseColor.g, baseColor.b, alpha);
             yield return null;
         }
 
-        // 2. Berdenyut tegang selama sisa animasi serangan
+        // 2. Gentle pulse during the attack animation (stays translucent)
         float pulseTime = 0f;
+        float midAlpha = peakAlpha * 0.78f;
+        float pulseAmp = peakAlpha * 0.18f;
         while (pulseTime < (duration - 0.7f))
         {
             pulseTime += Time.unscaledDeltaTime;
-            // Denyut darah antara alpha 0.65 sampai 0.85
-            float pulseAlpha = 0.75f + Mathf.Sin(pulseTime * 8f) * 0.1f;
+            float pulseAlpha = midAlpha + Mathf.Sin(pulseTime * 8f) * pulseAmp;
             captureFlashImage.color = new Color(baseColor.r, baseColor.g, baseColor.b, pulseAlpha);
             yield return null;
         }
 
-        // 3. Memudar perlahan (fade out 0.5 detik) saat respawn kembali ke lobby
+        // 3. Smooth fade out (0.5s) as capture ends
         elapsed = 0f;
         float currentAlpha = captureFlashImage.color.a;
         while (elapsed < 0.5f)
